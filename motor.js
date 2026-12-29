@@ -7,8 +7,8 @@ const medyan=a=>{const s=[...a].sort((x,y)=>x-y),n=s.length>>1;return s.length%2
 const yuvarla=x=>{const f=Math.floor(x),d=x-f;return d<.5?f:d>.5?f+1:f%2?f+1:f};          // Python round: yarımda çifte
 /* ---------- paket ---------- */
 const ac=buf=>{const u=new Uint8Array(buf),n=new DataView(buf).getUint32(0,true),P=JSON.parse(new TextDecoder().decode(u.subarray(4,4+n))),taban=4+n,bellek=new Map();
- P.oku=y=>{let a=bellek.get(y);if(a)return a;const[o,c,t]=y,w=t==='d'?8:4,b=new Uint8Array(c*w),s=u.subarray(taban+o,taban+o+c*w);for(let k=0;k<w;k++)for(let i=0,j=k*c;i<c;i++)b[i*w+k]=s[j+i];a=new(t==='d'?Float64Array:t==='f'?Float32Array:Int32Array)(b.buffer);if(t==='f')a=Float64Array.from(a,x=>{if(!x)return 0;const q=10**(6-Math.floor(Math.log10(Math.abs(x))));return Math.round(x*q)/q});bellek.set(y,a);return a};
- P.G=P.gunler.length;for(const[t,h]of Object.entries(P.hisse))h.kod=t;for(const e of Object.values(P.endeks))e.harita=()=>e._m??=new Map([...P.oku(e.g)].map((g,i)=>[g,P.oku(e.k)[i]]));return P};
+ P.oku=y=>{let a=bellek.get(y);if(a)return a;const[o,c,t]=y,w=t==='d'?8:4,b=new Uint8Array(c*w),s=u.subarray(taban+o,taban+o+c*w);for(let k=0;k<w;k++)for(let i=0,j=k*c;i<c;i++)b[i*w+k]=s[j+i];a=new(t==='d'?Float64Array:t==='f'?Float32Array:Int32Array)(b.buffer);if(t==='f')a=Float64Array.from(a,x=>{if(!x)return 0;const q=10**(6-Math.floor(Math.log10(Math.abs(x))));return Math.round(x*q)/q});bellek.set(y,a);return a};P.koy=a=>{const y=[];bellek.set(y,a);return y};
+ P.G=P.gunler.length;P.eslesme??=[];for(const[t,h]of Object.entries(P.hisse))h.kod=t;for(const e of Object.values(P.endeks))e.harita=()=>e._m??=new Map([...P.oku(e.g)].map((g,i)=>[g,P.oku(e.k)[i]]));return P};
 /* kurumların [i0,i1] aralığındaki neti: [[kurum no, net]] ; tur 'A' AKD, 'T' takas */
 const netler=(P,h,tur,i0,i1)=>{const v=P.oku(h[tur]);return h[tur+'k'].map((k,s)=>{let t=0;for(let i=i0;i<=i1;i++)t+=v[s*P.G+i];return[k,t]})};
 const gunluk=(P,h,tur,k)=>{const s=h[tur+'k'].indexOf(k);return s<0?null:P.oku(h[tur]).subarray(s*P.G,(s+1)*P.G)};
@@ -106,6 +106,24 @@ const tara=(P,flags,ayar,B=P.G-1,gec=0)=>{const F=new Set(flags),p={...varsayila
   if((kur||ist>=0)&&sec<0)continue;if(sec<0&&L.length){const e=L.reduce((a,b)=>b[1]>a[1]?b:a);if(e[1]>0)sec=e[0]}
   if(!temel(P,F,p,h,i,c))continue;out.push({t:h.kod,...i,kurum:sec<0?'':P.kurum[sec],akd:sec<0?null:N.get(sec),takas:sec<0?null:T.get(sec)??null,pay:sec<0?null:pay(N,sec),ilk5:ilk5(deg),dol:d.length?d.at(-1)[2]:null,puan})}
  return out};
+/* ---------- telefondan gelen günlük dosyayı pakete ekler (programdaki import_data ile aynı kurallar) ---------- */
+const ekUygula=(P,E)=>{const HL=P.hisse,ust=(d,g)=>{let i=enAz(d,g);return[i,d[i]===g]},kap=new Set(E.sermaye.map(r=>r[0]+r[1]+r[2]));P.sermaye=[...E.sermaye,...P.sermaye.filter(r=>!kap.has(r[0]+r[1]+r[2]))].sort((a,b)=>b[1]-a[1]);
+ for(const r of E.sermaye)if(r[2]==='TEMETTU'&&r[6]>0&&HL[r[0]]){const m=HL[r[0]].m;m.temettu=[...m.temettu.filter(x=>x[0]!==r[1]),[r[1],r[6]]].sort((a,b)=>a[0]-b[0])}
+ /* yeni işlem günleri: bütün kurum dizilerine sütun açılır */
+ for(const[t,a]of Object.entries(E.eslesme)){const i=P.eslesme.findIndex(x=>x[0]===+t);if(i<0)P.eslesme.push([+t,a])}const es=new Map(P.eslesme),yeni=[...new Set(Object.keys(E.akd).map(Number))].filter(g=>!P.gunler.includes(g)&&g>P.gunler.at(-1)).sort((a,b)=>a-b),G0=P.G,G=G0+yeni.length;
+ if(yeni.length){P.gunler=[...P.gunler,...yeni];P.G=G;for(const h of Object.values(HL)){for(const t of['A','T']){const v=P.oku(h[t]),k=h[t+'k'].length,o=new Float64Array(k*G);for(let s=0;s<k;s++)o.set(v.subarray(s*G0,(s+1)*G0),s*G);h[t]=P.koy(o);h[t+'g']+='0'.repeat(yeni.length);h[t+'c']+='0'.repeat(yeni.length)}const v=new Float64Array(G);v.set(P.oku(h.v));h.v=P.koy(v)}}
+ const kno=new Map(P.kurum.map((a,i)=>[a,i])),no=a=>{let k=kno.get(a);if(k==null){k=P.kurum.length;P.kurum.push(a);kno.set(a,k)}return k},isle=(t,gun,hs)=>{const i=P.gunler.indexOf(gun);if(i<0)return;for(const[kod,l]of Object.entries(hs)){const h=HL[kod];if(!h)continue;let v=P.oku(h[t]);const ks=h[t+'k'],n0=ks.length;for(let s=0;s<n0;s++)v[s*G+i]=0;for(const[a]of l){const k=no(a);if(!ks.includes(k))ks.push(k)}if(ks.length>n0){const o=new Float64Array(ks.length*G);o.set(v);v=o}for(const[a,x]of l)v[ks.indexOf(no(a))*G+i]+=x;h[t]=P.koy(v);for(const q of['g','c'])h[t+q]=h[t+q].slice(0,i)+'1'+h[t+q].slice(i+1)}};
+ for(const[g,hs]of Object.entries(E.akd))isle('A',+g,hs);const bos=[];for(const[g,hs]of Object.entries(E.takas))es.has(+g)?isle('T',es.get(+g),hs):bos.push(+g);
+ for(const[kod,l]of Object.entries(E.vwap)){const h=HL[kod];if(!h)continue;const v=P.oku(h.v);for(const[g,x]of l){const i=P.gunler.indexOf(g);if(i>=0)v[i]=x}}
+ for(const[kod,l]of Object.entries(E.pay||{})){const m=HL[kod]?.m;if(m)for(const r of l){const[i,var_]=ust(m.pay.map(x=>x[0]),r[0]);m.pay.splice(i,var_?1:0,r)}}
+ const KL=['g','a','y','d','k','h','ham','l'];for(const[kod,l]of Object.entries(E.fiyat)){const h=HL[kod];if(!h)continue;const D=KL.map(k=>Array.from(P.oku(h[k]))),ilk=D[0][0],duz=D[0].at(-1);
+  for(const[g,o,y,d,c,ao,ay,ad,ac,hc,lt]of [...l].sort((a,b)=>a[0]-b[0])){if(g<ilk)continue;const[i,var_]=ust(D[0],g);let f=[ao,ay,ad,ac];
+   if(var_){[f[0],f[1],f[2],f[3],hc,c,lt].forEach((x,j)=>{if(x!=null&&!(j<4&&!x))D[j+1][i]=x});continue}
+   if(!(ac>0)){if(!(g>duz&&o>0&&y>0&&d>0&&c>0)||P.sermaye.some(r=>r[0]===kod&&r[1]>duz&&r[1]<=g&&(r[3]>0||r[4]>0||r[6]>0||(r[7]??1)!==1)))continue;f=[o,y,d,c]}
+   else if([ao,ay,ad].some(x=>x==null))continue;[g,...f,hc||0,c||0,lt||0].forEach((x,j)=>D[j].splice(i,0,x))}
+  KL.forEach((k,j)=>h[k]=P.koy(Float64Array.from(D[j])));P.son=Math.max(P.son,D[0].at(-1))}
+ for(const[kod,l]of Object.entries(E.endeks)){const e=P.endeks[kod]??={ad:l[0][1]||kod,g:P.koy(new Float64Array(0)),k:P.koy(new Float64Array(0)),harita:null},g=Array.from(P.oku(e.g)),k=Array.from(P.oku(e.k));for(const[x,,c]of l)if(c>0){const[i,v]=ust(g,x);g.splice(i,v?1:0,x);k.splice(i,v?1:0,c)}e.g=P.koy(Float64Array.from(g));e.k=P.koy(Float64Array.from(k));e._m=null;e.harita=()=>e._m??=new Map(g.map((x,i)=>[x,k[i]]))}
+ P._ts=null;return bos};
 /* ---------- tarih ekseni: AKD'de her işlem günü; takasta tek takasta birleşen günler birlikte ---------- */
 const eksen=(P,kay,bit=P.G-1)=>{const ilk=new Map(P.birlikte.map(([a,b])=>[b,a])),atla=new Set(ilk.values());let son=bit;if(kay==='T'){P._ts??=Object.values(P.hisse).reduce((m,h)=>Math.max(m,h.Tc.lastIndexOf('1')),-1);son=Math.min(bit,P._ts)}const o=[];for(let i=0;i<=son;i++)if(kay!=='T')o.push([i]);else if(!atla.has(i)||i===son)o.push(ilk.has(i)?[ilk.get(i),i]:[i]);return o};
 const kapsam=(h,tur,E)=>{let n=0;for(const g of E)n+=h[tur+'c'][g[g.length-1]]==='1';return n};
@@ -152,5 +170,5 @@ const karneHafta=(P,kaynak,w,j,b,kom,erte)=>{const i=w[j],gun=P.gunler[i],E=P.en
  for(const t of l){const h=P.hisse[t],v=P.oku(h.k),a=enAz(P.oku(h.g),gun)+erte;if(a>=v.length)continue;const s={t};for(const u of UFUK)s[u]=a+u<v.length?(v[a+u]*(1-k)/(v[a]*(1+k))-1)*100:null;sn.push(s)}
  const son=j+1<w.length?P.gunler[w[j+1]]-1:P.gunler[b],e1=enAz(eg,son),bas=ek[e0],bist={};for(const u of UFUK)bist[u]=e0+erte+u<eg.length?(ek[e0+erte+u]/ek[e0+erte]-1)*100:null;return{gun,sn,yon:bas?(ek[e1]??bas)>=bas?1:-1:0,bist}};
 const karneOzet=(H,u)=>{const r=H.flatMap(w=>w.sn.map(s=>s[u])).filter(x=>x!=null);return r.length?{ort:ort(r),med:medyan(r),kaz:100*r.filter(x=>x>0).length/r.length,n:r.length,hafta:H.filter(w=>w.sn.length).length}:null};
-return{ac,liste,birikim,virman,ema,tara,varsayilan,netler,METRIK,hareket,davranis,radar,radarSuz,piyasa,daralma,patlama,haftalar,karneHafta,karneOzet,UFUK}})();
+return{ac,ekUygula,liste,birikim,virman,ema,tara,varsayilan,netler,METRIK,hareket,davranis,radar,radarSuz,piyasa,daralma,patlama,haftalar,karneHafta,karneOzet,UFUK}})();
 if(typeof module!=='undefined')module.exports=Motor;
