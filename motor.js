@@ -346,6 +346,61 @@ const oeAyrinti=(P0,r,sec=null)=>{const h=P0.hisse[r.t],d=oeHisse(P0,h),P=d.P,B=
  const ay1=dn.find(x=>x[1]==='1 ay');return{kim,donem:dn.map(([tur,a,i,j])=>({tur,ad:a,g0:P.gunler[i],g1:P.gunler[j],...oeDonem(d,kim,i,j),lider:lider(i,j)})),kes:r.ci>=0?oeDonem(d,kim,r.ci,r.ci):null,son5:r.w?oeDonem(d,kim,...r.w):null,birAy:oeDonem(d,kim,ay1[2],ay1[3]),al1:karsi(ay1[2],ay1[3],1),sat1:karsi(ay1[2],ay1[3],-1),v1:vir(ay1[2],ay1[3]),v6:vir(Math.max(0,h.Ac.indexOf('1')),B),
   tipe:(P0.tipe?.[r.t]||[]).filter(x=>x.i!=null&&kim.includes(x.k)).map(x=>[P.gunler[x.i],P.kurum[x.k],x.lot]),sirasi:sec!=null&&r.ci>=0&&d.a(sec,r.ci)>0?1+h.Ak.filter(k=>!OZEL.has(P.kurum[k].toUpperCase())&&d.a(k,r.ci)>d.a(sec,r.ci)).length:null,takasGun:P.gunler[h.Tc.lastIndexOf('1')]??null}};
 
+/* ---------- Zigzag + kurum (zigzag_kurum.py'nin karşılığı): düzeltmeden sonra hissenin kendi yükselten kurumu geri geldi mi? Biri değişirse öbürü de değişmeli ---------- */
+const ZK={pencere:43,esik_alt:6,esik_ust:15,kat:2.5,yuk_en:2,oran:60,pay:2,guclu:2,gun_pay:55,dip_gun:10,yuk_max:15,gel_pay:3,gel_tek:2,son_gun:3,hacim:10},ZKE=1e-5;
+const ZKGRUP={geldi:'Geri geldi',erken:'Hâlâ düşüyor, alıma başladı',bekle:'Yükselteni bekleniyor',satiyor:'Yükselteni satıyor',gec:'Dönüş eskidi',yok:'Belirgin yükselteni yok'};
+const ZKNOT={geldi:'Düzeltme bitti, dipten dönüş başladı ve hissenin kendi yükselten kurumu yeniden alıyor. Tarama sonucu budur.',erken:'Dip henüz belli değil ama yükselten kurum son günlerde alıcı.',bekle:'Yükselten kurumu belli, düzeltme sonrası henüz belirgin alıma geçmedi.',satiyor:'Önceki yükselişlerde alan kurum şimdi satıcı.',gec:'Dipten bu yana çok gün geçmiş ya da hisse sınırdan fazla yükselmiş.',yok:'Zigzag var ama yükselişlerde tekrar eden alıcı bir kurum çıkmadı.'};
+const ZKGECMIS='Varsayılan sınırlarla, geçmişte bu listeye giren hisselerin BIST 100’ü geçme oranı 5 günde %41, 10 günde %38, 20 günde %30 oldu; tüm hisselerde %38, %35, %31. Fark çok küçük: tek başına al işareti değildir.';
+/* kesinleşen dönüşler [sıra, +1 tepe / -1 dip], süren yön ve o yönün şimdiki ucu */
+const zigzag=(K,e)=>{let pv=[],yon=0,uc=0,hi=0,lo=0;const d=(i,j)=>K[i]/K[j]-1;
+ for(let i=0;i<K.length;i++){if(!yon){if(d(i,hi)>ZKE)hi=i;if(d(i,lo)<-ZKE)lo=i;if(d(i,lo)>=e-ZKE){pv=[[lo,-1]];yon=1;uc=i}else if(d(i,hi)<=-e+ZKE){pv=[[hi,1]];yon=-1;uc=i}}
+  else if(d(i,uc)*yon>ZKE)uc=i;else if(d(i,uc)*yon<=-e+ZKE){pv.push([uc,yon]);yon=-yon;uc=i}}
+ return[pv,yon,uc]};
+const zkHisse=(P0,h,z)=>{const P=arin(P0,h),G=P.G,B=G-1,w=Math.trunc(z.pencere),g=P.oku(h.g),k=P.oku(h.k),ham=P.oku(h.ham),lo=P.oku(h.l),hc=P.oku(h.h),ii=[],jj=[];
+ let j=g.length-1;for(let i=B;i>=Math.max(0,B-w+1);i--){while(j>=0&&g[j]>P.gunler[i])j--;if(j>=0&&g[j]===P.gunler[i]){ii.push(i);jj.push(j)}}ii.reverse();jj.reverse();
+ const N=ii.length;if(N<Math.trunc(.7*w)||ii[N-1]!==B||jj[0]===0||ii.filter(i=>h.Ac[i]==='1').length<N-3)return null;
+ if(ort(hc.subarray(Math.max(0,jj[N-1]-19),jj[N-1]+1))<z.hacim*1e6)return null;
+ const f=jj.map(x=>ham[x]?k[x]/ham[x]:1),duz=enb(f)/enk(f)>1.15,c=f.map(v=>duz?f[N-1]/v:1),K=jj.map(x=>k[x]),L=jj.map((x,n)=>lo[x]*c[n]),r=jj.map(x=>100*(k[x]/k[x-1]-1)),m=top(r)/N;
+ const esik=Math.min(z.esik_ust,Math.max(z.esik_alt,z.kat*Math.sqrt(top(r.map(v=>(v-m)**2))/N))),[pv,yon,uc]=zigzag(K,esik/100);if(!pv.length)return null;
+ const donus=yon===1?pv:[...pv,[uc,-1]],dip=donus.at(-1)[0];if(donus.length<2)return null;
+ const dun=N-1-dip,dipYuk=100*(K[N-1]/K[dip]-1),asama=!dun?'dusuyor':dun<=z.dip_gun&&dipYuk<=z.yuk_max+100*ZKE?'dondu':'gec',ar=(q,a,b)=>{let t=0;for(let n=a;n<b;n++)t+=q[n];return t};
+ const ayak=donus.slice(1).map(([b,y],i)=>{const a=donus[i][0];return{a,b,yon:y===1?1:-1,deg:100*(K[b]/K[a]-1),lot:ar(L,a+1,b+1)}}),yk=ayak.filter(a=>a.yon===1),ds=ayak.filter(a=>a.yon===-1);if(yk.length<z.yuk_en||!ds.length)return null;
+ const sy_=[],sd=[];for(let n=0;n<=dip;n++){if(r[n]>=z.guclu-100*ZKE)sy_.push(n);if(r[n]<=-z.guclu+100*ZKE)sd.push(n)}
+ const A=P.oku(h.A),Q=new Map;h.Ak.forEach((kn,s)=>{const u=P.kurum[kn].toUpperCase();if(OZEL.has(u)||u==='DİĞER'||P.saklama.includes(kn))return;const q=ii.map((i,n)=>A[s*G+i]*c[n]);if(q.some(x=>x))Q.set(kn,q)});
+ const taraf=(l,sert,y)=>{const T=top(l.map(a=>a.lot)),out=[],en=Math.max(y===1?Math.min(2,Math.trunc(z.yuk_en)):1,Math.ceil(z.oran/100*l.length-1e-9));if(!T||!sert.length)return out;
+  for(const[kn,q]of Q){const pay=l.map(a=>a.lot?100*y*ar(q,a.a+1,a.b+1)/a.lot:0),tut=pay.filter(p=>p>=z.pay).length;if(tut<en)continue;const tp=100*y*top(l.map(a=>ar(q,a.a+1,a.b+1)))/T,g_=sert.filter(n=>q[n]*y>0).length;if(tp<z.pay||100*g_/sert.length<z.gun_pay)continue;
+   let ilk3=0;for(const n of sert)if(q[n]*y>0){let c_=0;for(const o of Q.values())if(o[n]*y>q[n]*y)c_++;if(c_<3)ilk3++}
+   out.push({k:kn,ad:P.kurum[kn],pay,tut,n:l.length,top:tp,sertGun:g_,sertN:sert.length,ilk3,puan:tp*tut/l.length})}
+  return out.sort((a,b)=>b.puan-a.puan||(a.ad<b.ad?-1:1)).slice(0,5)};
+ const yu=taraf(yk,sy_,1),du=taraf(ds,sd,-1),sg=Math.trunc(z.son_gun),s0=dun?dip+1:Math.max(0,N-sg),lot=ar(L,s0,N),dlot=top(ds.map(a=>a.lot));if(!lot||!dlot)return null;
+ for(const o of[...yu,...du]){const q=Q.get(o.k),v=q.slice(s0);o.simdi=top(v);o.simdiPay=100*o.simdi/lot;o.alGun=v.filter(x=>x>0).length;o.satGun=v.filter(x=>x<0).length;o.son3=ar(q,N-Math.min(sg,v.length),N);o.duserken=100*top(ds.map(a=>ar(q,a.a+1,a.b+1)))/dlot}
+ for(const o of yu){o.ikili=du.some(x=>x.k===o.k);o.hal=o.simdiPay>=z.gel_tek&&o.son3>0?'geldi':o.simdiPay<=-z.gel_tek?'satiyor':'bekle'}
+ const tp=top(yu.map(o=>o.simdiPay)),gl=yu.some(o=>o.hal==='geldi')&&tp>=z.gel_pay,grup=!yu.length?'yok':asama==='gec'?'gec':gl?(asama==='dondu'?'geldi':'erken'):tp<=-z.gel_pay?'satiyor':'bekle';
+ return{t:h.kod,z,ii,K,L,r,Q,bolunme:duz,esik,donus,ayak,dip,dun,dipYuk,duzeltme:ds.at(-1).deg,yu,du,topPay:tp,son:[s0,N-1],asama,grup,kapanis:K[N-1],hacim:ort(hc.subarray(Math.max(0,hc.length-20))),uyum:yu.length?oeDonem(oeHisse(P0,h),yu.map(o=>o.k),ii[0],B).uyum:null}};
+const zkTara=(P,ayar={})=>{const z={...ZK,...ayar},l=[],H=Object.values(P.hisse);let bk=0,son=0;for(const h of H)son=Math.max(son,P.oku(h.g).at(-1)??0);for(const h of H){if(P.oku(h.g).at(-1)===son)bk++;const r=zkHisse(P,h,z);if(r)l.push(r)}
+ const say=new Map;for(const r of l)for(const k of new Set([...r.yu,...r.du].map(o=>o.k)))say.set(k,(say.get(k)||0)+1);for(const r of l)for(const o of[...r.yu,...r.du])o.genis=say.get(o.k);
+ const sr=Object.keys(ZKGRUP);l.sort((a,b)=>sr.indexOf(a.grup)-sr.indexOf(b.grup)||b.topPay-a.topPay||(a.t<b.t?-1:1));return{l,bakilan:bk,son,gun:P.gunler.at(-1),z}};
+/* pencerenin [a,b] günlerinde en çok alan ve satan 3 kurum: [[ad, lot, hacim payı, kurum no], …] */
+const zkTop=(P,r,a,b)=>{const t=q=>{let x=0;for(let n=a;n<=b;n++)x+=q[n];return x},lt=t(r.L)||1,s=[...r.Q].map(([k,q])=>[P.kurum[k],t(q),0,k]),f=y=>s.filter(x=>x[1]*y>.5).sort((p,q)=>y*(q[1]-p[1])||(p[0]<q[0]?-1:1)).slice(0,3).map(x=>[x[0],x[1],100*Math.abs(x[1])/lt,x[3]]);return[f(1),f(-1)]};
+const zkAyak=r=>[...r.ayak.map(x=>[x.a,x.b,x.yon,x.deg]),...(r.dun?[[r.dip,r.K.length-1,0,r.dipYuk]]:[])];
+const zkGun=g=>{const d=new Date((g-719163)*864e5);return d.getUTCDate()+' '+['Oca','Şub','Mar','Nis','May','Haz','Tem','Ağu','Eyl','Eki','Kas','Ara'][d.getUTCMonth()]},zkS=v=>nY(v,Number.isInteger(v)?0:1);
+const zkKart=(P0,r,o,y)=>{const h=P0.hisse[r.t],z=r.z,d=oeHisse(P0,h),P=d.P,ii=r.ii,i0=ii[0],i1=ii.at(-1),s=oeDonem(d,[o.k],i0,i1),b=bakiye(P0,h),yp=v=>'%'+nY(Math.abs(v),1),up=y===1,A=up?'alıcı':'satıcı',ne=r.dun?`${zkGun(P.gunler[ii[r.dip]])} dibinden beri`:`Son ${r.son[1]-r.son[0]+1} günde`;
+ const neden=`Son ${ii.length} işlem günündeki ${o.n} ${up?'yükselişin':'düşüşün'} ${o.tut} tanesinde belirgin net ${A}ydı; bu ayaklarda dönen lotun ${yp(o.top)} kadarını ${up?'topladı':'sattı'}. Hissenin en az %${zkS(z.guclu)} ${up?'yükseldiği':'düştüğü'} ${o.sertN} günün ${o.sertGun} tanesinde ${A}, ${o.ilk3} tanesinde ilk 3 ${A} arasındaydı.`;
+ const v=o.simdi,simdi=Math.abs(v)>=.5?`${ne} net ${lotY(v)} ${v>0?'aldı':'sattı'}, dönen lotun ${yp(o.simdiPay)} kadarı (${o.alGun} gün alıcı, ${o.satGun} gün satıcı).`:`${ne} net işlemi yok.`,n=[];
+ if(up){if(o.ikili)n.push('Düşüşlerde de belirgin satıcı: tutmuyor, al-sat yapıyor. Satışa dönmesi düşüşün başlangıcı olabilir.');else if(o.duserken>=z.pay)n.push('Düşüşlerde de almayı sürdürmüş, mal biriktiriyor görünüyor.');if(o.son3<0&&v>0)n.push(`Ama son ${Math.trunc(z.son_gun)} günde satışa dönmüş.`)}
+ if(o.genis>=20)n.push(`Çok müşterili kurum: ${o.genis} hissede çıktı, arkasında tek kişi olmayabilir.`);
+ if(up&&s.uyum!=null&&s.uyum<30&&s.ayni>0){let i=-1,en=-1;for(const x of ii)if(d.tc(x)&&d.ac(x)){const q=Math.abs(d.t(o.k,x)-d.a(o.k,x));if(q>en){en=q;i=x}}const t=d.t(o.k,i),kr=t<0&&top(h.Tk.map(k=>d.t(k,i)))<.2*t;
+  n.push(`Takasla uyuşmuyor: aynı günlerde AKD’de net ${lotY(s.ayni)} almış, takasında ise ${lotY(s.takas)} ${s.takas<0?'azalma':'artış'} var. `+(kr?`En büyük fark ${zkGun(P.gunler[i])} işlemlerinde; o gün çıkan lotun karşı tarafı takas verisinde yok, nereye gittiği belli değil.`:'Mal başka kuruma aktarılmış ya da başka yolla çıkmış olabilir.'))}
+ const rozet=up?{geldi:['up',r.asama!=='dusuyor'?'geri geldi':'alıma başladı'],bekle:['go','bekleniyor'],satiyor:['dn','satıyor']}[o.hal]:o.simdiPay<=-z.gel_tek?['dn','şu an satıyor']:o.simdiPay>=z.gel_tek?['up','şu an alıyor']:['','şu an belirgin satışı yok'];
+ const tk=[];for(let i=i0;i<=i1;i++)if(d.tc(i))tk.push(i);const m=new Map;if(tk.length)for(const c of virman(P,h,tk[0],tk.at(-1)).cift){const vr=c.ver===o.ad;if(c.guven==='Düşük'||vr===(c.al===o.ad))continue;const a=vr?c.al:c.ver;m.set((vr?1:-1)+a,[vr?1:-1,a,c.lot,c.gun,c.guven,c.sak])}
+ return{ad:o.ad,rozet,neden,simdi,uyari:n.join(' '),akd:s.akd,takas:s.takas,uyum:s.uyum,elinde:b?b.get(o.ad)??null:null,virman:[...m.values()].sort((a,b)=>b[2]-a[2]).slice(0,5).filter(q=>q[1].toUpperCase()!=='DİĞER').slice(0,2)}};
+const zkIzle=(P,r)=>{const z=r.z,out=[],al=k=>r.yu.filter(o=>o.hal===k).map(o=>o.ad),g=al('geldi'),b=al('bekle'),s=al('satiyor');
+ if(g.length)out.push(['up',`${g.join(', ')}: her gün net alıcı mı? Alım sürerse önceki yükselişlerdeki düzen tekrarlanıyor demektir. Günlük hacmin en az %${zkS(z.gel_tek)} kadarını net satarsa takip bozulur.`]);
+ if(b.length)out.push(['go',`${b.join(', ')}: henüz belirgin alıma geçmedi. Önceki yükselişlerde vardı; ilk 3 alıcı arasına girdiği gün işarettir.`]);
+ if(s.length)out.push(['dn',`${s.join(', ')}: şu an satıyor. Önceki yükselişlerde alan kurum satarken yükseliş zayıf kalabilir.`]);
+ const d=r.du.filter(o=>!g.includes(o.ad)),a=d.filter(o=>o.simdiPay<=-z.gel_tek).map(o=>o.ad);if(d.length)out.push(['dn',`${d.map(o=>o.ad).join(', ')}: önceki düşüşlerde satan taraftı. `+(a.length?`Şu an satan: ${a.join(', ')}.`:'Şu an belirgin satışı yok; yeniden ilk 3 satıcı arasına girerse dikkat.')]);
+ out.push(['',`${zkGun(P.gunler[r.ii[r.dip]])} kapanışı ${nY(r.K[r.dip],2)} ₺. Bunun altında kapanış olursa düzeltme bitmemiş demektir.`]);if(r.grup==='geldi'&&r.dun===1)out.push(['go','Dönüş yalnız 1 günlük. Bir gün daha alım görmeden teyitli saymayın.']);return out};
+
 /* geçmiş sınama: Ağustos–Aralık 2026, haftalık, 6.758 örnek; 10 günde BIST 100'ü geçen hisse yüzdesi */
 const TAHTA_GECMIS={genel:36,yakin:41,altinda:33,notr:37,dikkat:31,yok:39};
 /* sonuçları kısa cümlelere çevirir; masaüstü ve mobil aynı metni kullanır. satır: {b başlık, k kısa cevap, a kısa ek, u uzun anlatım, c renk} */
@@ -432,5 +487,5 @@ const haberler=(P,h,ayar)=>{const b=bugunku(P),o=[],gel=[],son=P.gunler[P.G-1],s
  for(const r of P.yaklasan||[])if(r[0]===h.kod&&(r[1]==null||r[1]>=b))gel.push({g:r[1],c:'blue',ad:HSER[r[2]]||'Sermaye hareketi',ek:ser(r[3],r[4],r[5]),gel:1});
  const t=(P.takvim||[]).find(x=>x[0]===h.kod);if(t&&t[2]!=null&&t[2]>=b&&t[2]<=b+60){const x=new Date((t[1]-719163)*864e5).toISOString();gel.push({g:t[2],c:'blue',ad:`${x.slice(0,4)}/${x.slice(5,7)} bilançosu`,ek:t[3]?'tarih KAP’tan':'geçen yıla göre tahmini tarih',gel:1})}
  return[...gel.sort((x,y)=>(x.g??1e9)-(y.g??1e9)),...o.sort((x,y)=>y.g-x.g)]};
-return{haberler,kurumGecmis,kuralBak,sektorHarita,dun,degisim,kiyas,gunIslem,gunKurum,serAnlat,SERAD,sermayeKart,bakiye,bakiyeKur,cikis,CIKIS,KAPTUR,ortLot,kapKosul,iceriden,tahtayaGelen,bugunku,oeTara,oeAyrinti,OEMA,OSONUC,kapYukle,arin,tipeAralik,donus,donusTara,DONUS,dikkatUyar,dikkatGecmis,tahta,tahtaMetin,TAHTA,ac,ekUygula,liste,birikim,virman,ema,tara,varsayilan,netler,METRIK,hareket,sektorler,davranis,radar,radarSuz,piyasa,daralma,patlama,haftalar,karneHafta,karneOzet,UFUK}})();
+return{ZK,ZKGRUP,ZKNOT,ZKGECMIS,zkTara,zkTop,zkAyak,zkKart,zkIzle,haberler,kurumGecmis,kuralBak,sektorHarita,dun,degisim,kiyas,gunIslem,gunKurum,serAnlat,SERAD,sermayeKart,bakiye,bakiyeKur,cikis,CIKIS,KAPTUR,ortLot,kapKosul,iceriden,tahtayaGelen,bugunku,oeTara,oeAyrinti,OEMA,OSONUC,kapYukle,arin,tipeAralik,donus,donusTara,DONUS,dikkatUyar,dikkatGecmis,tahta,tahtaMetin,TAHTA,ac,ekUygula,liste,birikim,virman,ema,tara,varsayilan,netler,METRIK,hareket,sektorler,davranis,radar,radarSuz,piyasa,daralma,patlama,haftalar,karneHafta,karneOzet,UFUK}})();
 if(typeof module!=='undefined')module.exports=Motor;
